@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from rdkit import Chem
+from rdkit.Chem import rdFingerprintGenerator
 
 
 def canonicalize_smiles(smiles: object)->str | None:   #Parse,sanitize and cononicalize
@@ -57,6 +60,35 @@ def clean_bbbp_dataframe(    #dataset cleanup
             "duplicates_dropped":duplicates_dropped,
         }
         return work,stats
+
+def smiles_to_morgan_fp(
+    smiles:str,
+    radius:int=2,
+    n_bits:int=2048,
+    )-> np.ndarray:
+        if not isinstance(smiles,str) or not smiles.strip():  #Validation   
+            raise ValueError("Input SMILES must be a non-empty string.")
+        mol=Chem.MolFromSmiles(smiles)  #Parse
+        if mol is None:
+            raise ValueError(f"Invalid SMILES cannot be parsed:{smiles!r}")
+        fpgen=rdFingerprintGenerator.GetMorganGenerator(radius=radius,fpSize=n_bits)
+        fp=fpgen.GetFingerprintAsNumPy(mol)
+        return fp.astype(np.uint8)      
+def build_morgan_matrix(
+    smiles_list:Iterable[str],
+    radius:int=2,
+    n_bits:int=2048,  #Compact and fast for now ,can change later as data increases 
+    )->np.ndarray:
+        rows=[smiles_to_morgan_fp(smi,radius=radius,n_bits=n_bits) for smi in smiles_list]
+        if not rows:
+            return np.empty((0,n_bits),dtype=np.uint8)
+        matrix=np.vstack(rows)
+        assert matrix.shape==(len(rows),n_bits),(
+            f"Expected shape {(len(rows),n_bits)},got {matrix.shape}"
+        )
+        assert matrix.dtype==np.uint8,f"Expected dtype uint8, got {matrix.dtype}"
+        return matrix
+        
 def main()->None:
     data_path=Path("data/BBBP.csv")
     if not data_path.exists():
@@ -67,6 +99,8 @@ def main()->None:
     for key ,val in stats.items():
         print(f" {key}:{val}")
     print(f" clean_shape:   {cleaned_df.shape}")
+    X_fp=build_morgan_matrix(cleaned_df["canonical_smiles"],radius=2,n_bits=2048)
+    print(f"fp_shape:{X_fp.shape} | dtype:{X_fp.dtype} | mean_density:{X_fp.mean():.4f}")
 
 
 if __name__ =="__main__":
