@@ -66,18 +66,18 @@ def smiles_to_morgan_fp(
     radius:int=2,
     n_bits:int=2048,
     )-> np.ndarray:
-        if not isinstance(smiles,str) or not smiles.strip():  #Validation   
+        if not isinstance(smiles,str) or not smiles.strip():  #Validation
             raise ValueError("Input SMILES must be a non-empty string.")
         mol=Chem.MolFromSmiles(smiles)  #Parse
         if mol is None:
             raise ValueError(f"Invalid SMILES cannot be parsed:{smiles!r}")
         fpgen=rdFingerprintGenerator.GetMorganGenerator(radius=radius,fpSize=n_bits)
         fp=fpgen.GetFingerprintAsNumPy(mol)
-        return fp.astype(np.uint8)      
+        return fp.astype(np.uint8)
 def build_morgan_matrix(
     smiles_list:Iterable[str],
     radius:int=2,
-    n_bits:int=2048,  #Compact and fast for now ,can change later as data increases 
+    n_bits:int=2048,  #Compact and fast for now ,can change later as data increases
     )->np.ndarray:
         rows=[smiles_to_morgan_fp(smi,radius=radius,n_bits=n_bits) for smi in smiles_list]
         if not rows:
@@ -88,7 +88,7 @@ def build_morgan_matrix(
         )
         assert matrix.dtype==np.uint8,f"Expected dtype uint8, got {matrix.dtype}"
         return matrix
-        
+
 def main()->None:
     data_path=Path("data/BBBP.csv")
     if not data_path.exists():
